@@ -5,6 +5,7 @@ import { fetchTasks, createTask, updateTask, deleteTask, fetchProjectMembers, se
 import { ProjectIcon } from '../utils/projectIcon';
 import JoinButton from '../components/projects/JoinButton';
 import { fetchTags, addProjectTag, removeProjectTag } from '../api/tags';
+import { leaveProject } from '../api/projects';
 import EditProjectModal from '../components/projects/EditProjectModal';
 
 // Mock contributors (active on this project — also used by calendar lookups)
@@ -486,6 +487,11 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
   // Delete confirmation dialog
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  // Leave project dialog
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const [leaving,          setLeaving]          = useState(false);
+  const [leaveError,       setLeaveError]       = useState('');
+
   // Time-tracking popup
   const [completingTask, setCompletingTask] = useState(null); // { id, title } | null
   const [trackValue,     setTrackValue]     = useState('');   // raw input
@@ -747,6 +753,24 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
     }
   };
 
+  // Leave project — the page stays open, but the user can no longer work on tasks
+  const handleLeaveProject = async () => {
+    setLeaving(true);
+    setLeaveError('');
+    try {
+      await leaveProject(projectId);
+      const rest = members.filter((m) => m.id !== currentUser.id);
+      setMembers(rest);
+      setAddingTodo(false);
+      setShowLeaveConfirm(false);
+      onSyncProject?.(projectId, { joined: false, members: rest.length });
+    } catch (err) {
+      setLeaveError(err.message || 'Не вдалося вийти з проєкту');
+    } finally {
+      setLeaving(false);
+    }
+  };
+
   const handleDeleteTodo = async (id) => {
     // Optimistic removal
     setTodos((prev) => prev.filter((t) => t.id !== id));
@@ -885,7 +909,19 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                         Редагувати
                       </button>
                     )}
-                    {isAdmin && isOwner && (
+                    {projectId && !isOwner && members.some((m) => m.id === currentUser?.id) && (
+                      <button
+                        className={styles.deleteBtn}
+                        onClick={() => { setLeaveError(''); setShowLeaveConfirm(true); }}
+                        title="Вийти з проєкту"
+                      >
+                        <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                          <path d="M5 2H2.5a.5.5 0 00-.5.5v8a.5.5 0 00.5.5H5M8.5 9L11 6.5 8.5 4M11 6.5H5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                        Вийти з проєкту
+                      </button>
+                    )}
+                    {isOwner && (
                       <button
                         className={styles.deleteBtn}
                         onClick={() => setShowDeleteConfirm(true)}
@@ -969,7 +1005,7 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                     contributor={c}
                     size={38}
                     onNavigate={onNavigate}
-                    onRemove={isAdmin ? toggleMember : undefined}
+                    onRemove={(isOwner || isAdmin) && c.id !== currentUser?.id ? toggleMember : undefined}
                   />
                 ))}
                 {isOwner && (
@@ -1386,6 +1422,34 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                 }}
               >
                 Видалити
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Leave confirmation dialog ───────────────────────── */}
+      {showLeaveConfirm && (
+        <div className={styles.timePopupOverlay} onClick={() => setShowLeaveConfirm(false)}>
+          <div className={styles.deleteConfirmCard} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.deleteConfirmIcon}>
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+                <path d="M9 4H5a1 1 0 00-1 1v12a1 1 0 001 1h4M14.5 15l4-4-4-4M18.5 11H9" stroke="#E11D48" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </div>
+            <div className={styles.deleteConfirmTitle}>Вийти з проєкту?</div>
+            <div className={styles.deleteConfirmSub}>
+              Ваші години й виконані завдання збережуться. Щоб повернутися до «{proj.title}», потрібно буде знову подати заявку.
+            </div>
+            {leaveError && (
+              <div style={{ fontSize: 12, color: '#EF4444', fontWeight: 500 }}>{leaveError}</div>
+            )}
+            <div className={styles.deleteConfirmActions}>
+              <button className={styles.addFormCancel} onClick={() => setShowLeaveConfirm(false)}>
+                Скасувати
+              </button>
+              <button className={styles.deleteConfirmBtn} disabled={leaving} onClick={handleLeaveProject}>
+                {leaving ? 'Вихід…' : 'Вийти'}
               </button>
             </div>
           </div>

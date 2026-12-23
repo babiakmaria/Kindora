@@ -31,8 +31,10 @@ async function authRoutes(fastify) {
   const { db } = fastify
 
   // POST /api/auth/register
+  // Everyone starts as a volunteer (the column default). Only an admin can change
+  // the role later, see PATCH /api/users/:id.
   fastify.post('/register', { schema: registerSchema }, async (req, reply) => {
-    const { first_name, last_name, email, password, system_role = 'volunteer' } = req.body
+    const { first_name, last_name, email, password } = req.body
 
     const existing = await db.query('SELECT id FROM users WHERE email = $1', [email])
     if (existing.rows.length) {
@@ -43,10 +45,10 @@ async function authRoutes(fastify) {
     const avatar_color  = randomAvatarColor()
 
     const { rows } = await db.query(
-      `INSERT INTO users (first_name, last_name, email, password_hash, system_role, avatar_color, agreed_terms)
-       VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+      `INSERT INTO users (first_name, last_name, email, password_hash, avatar_color, agreed_terms)
+       VALUES ($1, $2, $3, $4, $5, TRUE)
        RETURNING id, first_name, last_name, email, system_role, avatar_color, joined_at`,
-      [first_name, last_name, email, password_hash, system_role, avatar_color],
+      [first_name, last_name, email, password_hash, avatar_color],
     )
 
     const user = rows[0]

@@ -45,11 +45,19 @@ const TYPE = {
       <><strong>{n.userName}</strong> приєднався до проєкту <em>{n.projectTitle}</em></>
     ),
   },
+  user_left: {
+    icon: '−',
+    bg: '#F8F9FA',
+    color: '#6B7280',
+    buildMsg: (n) => (
+      <><strong>{n.userName}</strong> вийшов із проєкту <em>{n.projectTitle}</em></>
+    ),
+  },
   application_submitted: {
     icon: '?',
     bg: '#FFF8E1',
     color: '#B45309',
-    target: 'profile',
+    opensApplications: true, // applications are reviewed on the profile page
     buildMsg: (n) => (
       <><strong>{n.userName}</strong> подав заявку на участь у проєкті <em>{n.projectTitle}</em></>
     ),
@@ -66,7 +74,6 @@ const TYPE = {
     icon: '×',
     bg: '#FFF0F5',
     color: '#FF6B9D',
-    target: 'explore',
     buildMsg: (n) => (
       <><strong>{n.userName}</strong> відхилив вашу заявку на участь у проєкті <em>{n.projectTitle}</em></>
     ),
@@ -85,6 +92,22 @@ const TYPE = {
     color: '#4F46E5',
     buildMsg: (n) => (
       <><strong>{n.userName}</strong> додав завдання «{n.taskTitle}» до проєкту <em>{n.projectTitle}</em></>
+    ),
+  },
+  task_assigned: {
+    icon: '→',
+    bg: '#EEF2FF',
+    color: '#4F46E5',
+    buildMsg: (n) => (
+      <><strong>{n.userName}</strong> призначив вам завдання {n.taskTitle && `«${n.taskTitle}» `}у проєкті <em>{n.projectTitle}</em></>
+    ),
+  },
+  contribution_added: {
+    icon: '⏱',
+    bg: '#EAF7F0',
+    color: '#2E7D52',
+    buildMsg: (n) => (
+      <><strong>{n.userName}</strong> додав {fmtHours(n.loggedHours)} роботи до проєкту <em>{n.projectTitle}</em></>
     ),
   },
   task_completed: {
@@ -128,6 +151,7 @@ const GROUPS = [
 ];
 
 // ── Single notification item ──────────────────────────────────
+// onView is missing when there is nothing to open, e.g. the project was deleted
 const NotifItem = ({ notif, onMarkRead, onView }) => {
   const t = TYPE[notif.type] || TYPE.join;
 
@@ -160,19 +184,18 @@ const NotifItem = ({ notif, onMarkRead, onView }) => {
       {/* Right */}
       <div className={styles.right}>
         {!notif.read && <span className={styles.unreadDot} />}
-        <button
-          className={`btn btn-ghost btn-sm ${styles.viewBtn}`}
-          onClick={(e) => { e.stopPropagation(); onView(t.target || 'projects'); }}
-        >
-          Переглянути
-        </button>
+        {onView && (
+          <button className={`btn btn-ghost btn-sm ${styles.viewBtn}`} onClick={onView}>
+            Переглянути
+          </button>
+        )}
       </div>
     </div>
   );
 };
 
 // ── Page ─────────────────────────────────────────────────────
-const NotificationsPage = ({ onNavigate, currentUser, onLogout }) => {
+const NotificationsPage = ({ onNavigate, projects = [], currentUser, onLogout }) => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all');
@@ -195,6 +218,13 @@ const NotificationsPage = ({ onNavigate, currentUser, onLogout }) => {
   const handleMarkAllRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     apiMarkAll().catch(() => load());
+  };
+
+  // The click also reaches the item itself, which marks the notification as read
+  const getViewHandler = (n) => {
+    if (TYPE[n.type]?.opensApplications) return () => onNavigate('profile', 'applications');
+    const project = projects.find((p) => p.id === n.projectId);
+    return project && (() => onNavigate('project-detail', project));
   };
 
   const unreadCount  = notifications.filter((n) => !n.read).length;
@@ -264,7 +294,7 @@ const NotificationsPage = ({ onNavigate, currentUser, onLogout }) => {
                         key={n.id}
                         notif={n}
                         onMarkRead={handleMarkRead}
-                        onView={onNavigate}
+                        onView={getViewHandler(n)}
                       />
                     ))}
                   </div>

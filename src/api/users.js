@@ -23,6 +23,22 @@ export const updateProfile = async (fields) => {
   return handleResponse(res);
 };
 
+// GET /api/users — all users, blocked included (admin only)
+export const fetchUsers = async () => {
+  const res = await fetch(`${BASE}/users`, { headers: headers() });
+  return handleResponse(res);
+};
+
+// PATCH /api/users/:id  { system_role?, is_active? } (admin only)
+export const updateUser = async (userId, fields) => {
+  const res = await fetch(`${BASE}/users/${userId}`, {
+    method: 'PATCH',
+    headers: headers(),
+    body: JSON.stringify(fields),
+  });
+  return handleResponse(res);
+};
+
 // GET /api/users/:id/skills
 export const fetchUserSkills = async (userId) => {
   const res = await fetch(`${BASE}/users/${userId}/skills`, { headers: headers() });

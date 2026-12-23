@@ -45,7 +45,7 @@ const MemberStack = ({ colors, total }) => (
 );
 
 // ── Project card ─────────────────────────────────────────────
-const ProjectItem = ({ project, view, onDelete, onOpen, isAdmin = false, isOwner = false }) => {
+const ProjectItem = ({ project, view, onDelete, onOpen, isOwner = false }) => {
   const [confirmDel, setConfirmDel] = useState(false);
 
   const triggerDelete = (e) => { e.stopPropagation(); setConfirmDel(true);  };
@@ -109,7 +109,7 @@ const ProjectItem = ({ project, view, onDelete, onOpen, isAdmin = false, isOwner
               >
                 Відкрити
               </button>
-              {isOwner && isAdmin && (
+              {isOwner && (
                 <>
                   <button
                     className={`btn btn-ghost btn-sm ${styles.delIcon}`}
@@ -184,7 +184,7 @@ const ProjectItem = ({ project, view, onDelete, onOpen, isAdmin = false, isOwner
           >
             Відкрити
           </button>
-          {isOwner && isAdmin && (
+          {isOwner && (
             <>
               <button
                 className={`btn btn-ghost btn-sm ${styles.delIcon}`}
@@ -212,7 +212,6 @@ const ProjectItem = ({ project, view, onDelete, onOpen, isAdmin = false, isOwner
 
 // ── Page ────────────────────────────────────────────────────
 const MyProjectsPage = ({ onNavigate, projects: projectsProp, onAddProject, currentUser, onLogout }) => {
-  const isAdmin = currentUser?.system_role === 'admin';
 
   // Track IDs removed locally (delete button) without touching shared state
   const [deletedIds, setDeletedIds] = useState(new Set());
@@ -285,11 +284,9 @@ const MyProjectsPage = ({ onNavigate, projects: projectsProp, onAddProject, curr
                   : 'У вас ще немає проєктів'}
               </div>
             </div>
-            {isAdmin && (
-              <button className="btn btn-primary" onClick={() => setModalOpen(true)}>
-                + Новий проєкт
-              </button>
-            )}
+            <button className="btn btn-primary" onClick={() => setModalOpen(true)}>
+              + Новий проєкт
+            </button>
           </div>
 
           {/* ── Stats row ── */}
@@ -402,11 +399,9 @@ const MyProjectsPage = ({ onNavigate, projects: projectsProp, onAddProject, curr
                 Створіть свій перший проєкт або приєднайтесь до наявного через «Огляд».
               </div>
               <div className={styles.emptyActions}>
-                {isAdmin && (
-                  <button className="btn btn-primary" onClick={() => setModalOpen(true)}>
-                    + Створити перший проєкт
-                  </button>
-                )}
+                <button className="btn btn-primary" onClick={() => setModalOpen(true)}>
+                  + Створити перший проєкт
+                </button>
                 <button className="btn btn-ghost" onClick={() => onNavigate('explore')}>
                   Переглянути проєкти
                 </button>
@@ -437,7 +432,6 @@ const MyProjectsPage = ({ onNavigate, projects: projectsProp, onAddProject, curr
                     view={view}
                     onDelete={handleDelete}
                     onOpen={() => onNavigate('project-detail', p)}
-                    isAdmin={isAdmin}
                     isOwner={p.createdBy === currentUser?.id}
                   />
                 ))}

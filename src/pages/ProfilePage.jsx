@@ -54,7 +54,7 @@ const validate = (d) => {
 };
 
 // ── Component ────────────────────────────────────────────────
-const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
+const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate, section }) => {
   // Profile draft for the edit form — seeded from currentUser
   const initDraft = useMemo(() => ({
     first_name: currentUser?.first_name || '',
@@ -88,7 +88,16 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
   const [teamSearchLoading, setTeamSearchLoading] = useState(false);
   const teamSectionRef = useRef(null);
 
+  const applicationsRef = useRef(null);
+
   const firstNameRef = useRef(null);
+
+  // Opened from a notification about an application: go straight to that block
+  useEffect(() => {
+    if (section === 'applications' && !dataLoading) {
+      applicationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [section, dataLoading]);
 
   // ── Fetch projects, team and 6-month activity logs ────────
   useEffect(() => {
@@ -303,7 +312,7 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
 
   // ── Team helpers ───────────────────────────────────────────
   const isAdmin  = currentUser?.system_role === 'admin';
-  const showApplications = isAdmin || applications.length > 0
+  const showApplications = isAdmin || section === 'applications' || applications.length > 0
     || userProjects.some((p) => p.created_by === currentUser?.id);
 
   const handleReview = async (id, status) => {
@@ -526,17 +535,15 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
             <div className="section-card" ref={teamSectionRef}>
               <div className="section-head">
                 <div className="section-title">Команда</div>
-                {isAdmin && (
-                  <button
-                    className={`${styles.teamEditBtn} ${editingTeam ? styles.teamEditBtnActive : ''}`}
-                    onClick={() => { setEditingTeam((v) => !v); setTeamSearch(''); setTeamResults([]); }}
-                    title={editingTeam ? 'Закрити редагування' : 'Редагувати команду'}
-                  >
-                    <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                      <path d="M9 1.5a1.414 1.414 0 012 2L4 11H1.5V8.5L9 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </button>
-                )}
+                <button
+                  className={`${styles.teamEditBtn} ${editingTeam ? styles.teamEditBtnActive : ''}`}
+                  onClick={() => { setEditingTeam((v) => !v); setTeamSearch(''); setTeamResults([]); }}
+                  title={editingTeam ? 'Закрити редагування' : 'Редагувати команду'}
+                >
+                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                    <path d="M9 1.5a1.414 1.414 0 012 2L4 11H1.5V8.5L9 1.5z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
               </div>
 
               {/* Member list */}
@@ -680,7 +687,7 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
 
             {/* Applications to the user's own projects */}
             {showApplications && (
-              <div className="section-card" style={{ gridColumn: '1 / -1' }}>
+              <div className="section-card" style={{ gridColumn: '1 / -1' }} ref={applicationsRef}>
                 <div className="section-head">
                   <div className="section-title">Заявки на участь</div>
                   {applications.length > 0 && (

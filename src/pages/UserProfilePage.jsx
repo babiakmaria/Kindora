@@ -183,13 +183,8 @@ const UserProfilePage = ({ onNavigate, user, currentUser, onLogout }) => {
             {/* card with name and contact info */}
             <div className={styles.profileCard}>
               <h1 className={styles.profileName}>{profile.name}</h1>
-              {/* small chips with email, city, etc */}
+              {/* small chips with city, join date, etc. Contacts of other users are not shown */}
               <div className={styles.contactBar}>
-                <div className={styles.contactChip}>
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.5"/><path d="M2 5.5l6 4 6-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
-                  {profile.email}
-                </div>
-                <div className={styles.contactDivider} />
                 <div className={styles.contactChip}>
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 1.5C5.79 1.5 4 3.29 4 5.5c0 3.25 4 9 4 9s4-5.75 4-9c0-2.21-1.79-4-4-4z" stroke="currentColor" strokeWidth="1.5"/><circle cx="8" cy="5.5" r="1.5" stroke="currentColor" strokeWidth="1.5"/></svg>
                   {profile.city}, {profile.country}

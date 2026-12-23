@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import AdminSidebar from '../components/layout/AdminSidebar';
-import Topbar from '../components/layout/Topbar';
+import Sidebar from '../components/layout/Sidebar';
 import StatCard from '../components/common/StatCard';
 import Badge from '../components/common/Badge';
 import Button from '../components/common/Button';
-import SpendingChart from '../components/common/SpendingChart';
 import NewProjectModal from '../components/projects/NewProjectModal';
 import styles from './AdminDashboard.module.css';
 import { ProjectIcon } from '../utils/projectIcon';
-import { fetchPlatformStats, fetchProjectsByCategory, fetchAnalyticsStats } from '../api/analytics';
+import { fetchPlatformStats } from '../api/analytics';
 
 const CATEGORY_COLORS = ['#4CAF7D', '#FF6B9D', '#F59E0B', '#8B5CF6', '#06B6D4', '#EF4444'];
 const CIRCUMFERENCE = 2 * Math.PI * 36; // ≈ 226.2
@@ -42,50 +40,68 @@ const TrendCell = ({ progress }) => {
   return <span style={{ color: '#F59E0B', fontWeight: 700, fontSize: 16 }}>→</span>;
 };
 
-const AdminDashboard = ({ onNavigate, projects: projectsProp, onAddProject, currentUser, onLogout }) => {
-  const [platformStats, setPlatformStats]   = useState(null);
-  const [categories,    setCategories]      = useState([]);
-  const [statsLoading,  setStatsLoading]    = useState(true);
-  const [isModalOpen,   setModalOpen]       = useState(false);
+// [{ label, value }] sorted from the largest group to the smallest
+const countBy = (projects, getLabel) => {
+  const counts = new Map();
+  projects.forEach((p) => {
+    const label = getLabel(p) || '—';
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  });
+  return [...counts]
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value);
+};
+
+const DonutCard = ({ title, segments }) => (
+  <div className="section-card">
+    <div className="section-head">
+      <div className="section-title">{title}</div>
+    </div>
+    <div className={styles.donutWrap}>
+      <svg width="100" height="100" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="36" fill="none" stroke="#F3F4F6" strokeWidth="14" />
+        {segments.map((seg) => (
+          <circle
+            key={seg.label}
+            cx="50" cy="50" r="36"
+            fill="none"
+            stroke={seg.color}
+            strokeWidth="14"
+            strokeDasharray={`${seg.arc} ${CIRCUMFERENCE}`}
+            strokeDashoffset={-seg.offset}
+            transform="rotate(-90 50 50)"
+          />
+        ))}
+        <text x="50" y="54" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1A1A2E">
+          {segments.reduce((sum, seg) => sum + seg.value, 0)}
+        </text>
+      </svg>
+      <div className={styles.legend}>
+        {segments.map((seg) => (
+          <div key={seg.label} className={styles.legendItem}>
+            <span className={styles.legendDot} style={{ background: seg.color }} />
+            {seg.label}: {seg.value} ({seg.pct}%)
+          </div>
+        ))}
+        {segments.length === 0 && (
+          <span style={{ fontSize: 12, color: '#9CA3AF' }}>Немає даних</span>
+        )}
+      </div>
+    </div>
+  </div>
+);
+
+// Platform-wide panel: unlike "Аналітика", it covers the projects of all users
+const AdminDashboard = ({ onNavigate, projects = [], onAddProject, currentUser, onLogout }) => {
+  const [platformStats, setPlatformStats] = useState(null);
+  const [error,         setError]         = useState('');
+  const [isModalOpen,   setModalOpen]     = useState(false);
 
   useEffect(() => {
-    setStatsLoading(true);
-    Promise.allSettled([
-      fetchPlatformStats(),
-      fetchProjectsByCategory(),
-      fetchAnalyticsStats(),
-    ]).then(([platformRes, catsRes, adminRes]) => {
-      // Platform stats (platform-wide numbers)
-      if (platformRes.status === 'fulfilled') {
-        setPlatformStats(platformRes.value);
-      } else if (adminRes.status === 'fulfilled') {
-        // Fall back to per-admin stats if platform endpoint isn't available yet
-        const s = adminRes.value;
-        setPlatformStats({
-          total_projects:        projects.length,
-          total_users:           s.totalVolunteers ?? 0,
-          pending_applications:  0,
-          completion_rate:       s.completedProjects
-            ? Math.round((s.completedProjects / Math.max(projects.length, 1)) * 100)
-            : 0,
-        });
-      }
-      // Categories for donut
-      if (catsRes.status === 'fulfilled') {
-        setCategories(catsRes.value.filter((c) => c.value > 0));
-      }
-    }).finally(() => setStatsLoading(false));
+    fetchPlatformStats()
+      .then(setPlatformStats)
+      .catch((err) => setError(err.message || 'Не вдалося завантажити показники'));
   }, []);
-
-  const handleAddProject = (newProject) => {
-    if (onAddProject) onAddProject(newProject);
-  };
-
-  // Show only projects this admin created — consistent with the analytics stats
-  // which are already filtered by created_by on the backend
-  const projects = currentUser
-    ? (projectsProp || []).filter((p) => p.createdBy === currentUser.id)
-    : [];
 
   const statCards = platformStats
     ? [
@@ -124,26 +140,28 @@ const AdminDashboard = ({ onNavigate, projects: projectsProp, onAddProject, curr
       ]
     : [];
 
-  const donutSegments = buildDonutSegments(categories);
-  const totalProjects = platformStats?.total_projects ?? projects.length;
-
   return (
     <div className="app-layout">
-      <AdminSidebar activePage="admin" onNavigate={onNavigate} currentUser={currentUser} onLogout={onLogout} />
+      <Sidebar activePage="admin" onNavigate={onNavigate} currentUser={currentUser} onLogout={onLogout} />
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
-        <Topbar
-          title="Адмін-дашборд"
-          adminMode
-          onNavigate={onNavigate}
-          onNewProject={() => setModalOpen(true)}
-        />
-
         <div className="main-content">
+
+          <div className="page-header">
+            <div>
+              <div className="page-title">Платформа</div>
+              <div className="page-sub">Загальні показники та проєкти всіх користувачів</div>
+            </div>
+            <Button variant="primary" onClick={() => setModalOpen(true)}>
+              + Новий проєкт
+            </Button>
+          </div>
 
           {/* Stats */}
           <div className="stat-row" style={{ marginBottom: 24 }}>
-            {statsLoading
+            {error ? (
+              <p style={{ fontSize: 13, color: '#EF4444', fontWeight: 500 }}>{error}</p>
+            ) : !platformStats
               ? Array.from({ length: 4 }).map((_, i) => (
                   <div key={i} className="stat-card" style={{ opacity: 0.4, height: 80 }} />
                 ))
@@ -154,58 +172,15 @@ const AdminDashboard = ({ onNavigate, projects: projectsProp, onAddProject, curr
           {/* Charts row */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
 
-            <SpendingChart />
-
-            {/* Donut chart */}
-            <div className="section-card">
-              <div className="section-head">
-                <div className="section-title">Проєкти за категорією</div>
-              </div>
-              <div className={styles.donutWrap}>
-                <svg width="100" height="100" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="36" fill="none" stroke="#F3F4F6" strokeWidth="14" />
-                  {donutSegments.map((seg) => (
-                    <circle
-                      key={seg.label}
-                      cx="50" cy="50" r="36"
-                      fill="none"
-                      stroke={seg.color}
-                      strokeWidth="14"
-                      strokeDasharray={`${seg.arc} ${CIRCUMFERENCE}`}
-                      strokeDashoffset={-seg.offset}
-                      strokeLinecap="round"
-                      transform="rotate(-90 50 50)"
-                    />
-                  ))}
-                  <text x="50" y="47" textAnchor="middle" fontSize="12" fontWeight="700" fill="#1A1A2E">
-                    {totalProjects}
-                  </text>
-                  <text x="50" y="59" textAnchor="middle" fontSize="8" fill="#6B7280">проєктів</text>
-                </svg>
-                <div className={styles.legend}>
-                  {donutSegments.map((seg) => (
-                    <div key={seg.label} className={styles.legendItem}>
-                      <span className={styles.legendDot} style={{ background: seg.color }} />
-                      {seg.label} ({seg.pct}%)
-                    </div>
-                  ))}
-                  {donutSegments.length === 0 && !statsLoading && (
-                    <span style={{ fontSize: 12, color: '#9CA3AF' }}>Немає даних</span>
-                  )}
-                </div>
-              </div>
-            </div>
+            <DonutCard title="Проєкти за категорією" segments={buildDonutSegments(countBy(projects, (p) => p.category))} />
+            <DonutCard title="Проєкти за статусом"   segments={buildDonutSegments(countBy(projects, (p) => p.statusLabel))} />
           </div>
 
           {/* Projects detail table */}
           <div className="section-card">
             <div className="section-head">
-              <div className="section-title">Деталі проєктів</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 12, color: '#9CA3AF' }}>{projects.length} проєктів</span>
-                <Button variant="ghost" sm>Фільтр</Button>
-                <Button variant="primary" sm onClick={() => setModalOpen(true)}>+ Новий</Button>
-              </div>
+              <div className="section-title">Усі проєкти</div>
+              <span style={{ fontSize: 12, color: '#9CA3AF' }}>Усього: {projects.length}</span>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table className={styles.table}>
@@ -265,12 +240,11 @@ const AdminDashboard = ({ onNavigate, projects: projectsProp, onAddProject, curr
         </div>
       </div>
 
-      {/* New Project Modal (admin variant) */}
       <NewProjectModal
         isOpen={isModalOpen}
         onClose={() => setModalOpen(false)}
-        onSubmit={handleAddProject}
-        currentUser={currentUser?.name || 'Адмін'}
+        onSubmit={onAddProject}
+        currentUser={currentUser}
       />
     </div>
   );

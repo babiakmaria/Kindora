@@ -2,8 +2,9 @@ const BASE = 'http://localhost:3001/api';
 
 const getToken = () => localStorage.getItem('kindora_token');
 
+// No Content-Type: these requests have no body, and the server rejects
+// an empty body that is declared as JSON
 const headers = () => ({
-  'Content-Type': 'application/json',
   ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
 });
 
@@ -37,6 +38,7 @@ export const mapNotif = (row) => ({
   userName:     `${row.actor_first_name || ''} ${row.actor_last_name || ''}`.trim() || 'Користувач',
   initials:     `${(row.actor_first_name || '')[0] || ''}${(row.actor_last_name || '')[0] || ''}`.toUpperCase() || 'КР',
   avatarBg:     row.actor_avatar_color || '#FF6B9D',
+  projectId:    row.project_id,
   projectTitle: row.project_title || '',
   taskTitle:    row.payload?.task_title || '',
   loggedHours:  row.payload?.hours  ?? null,

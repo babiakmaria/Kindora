@@ -155,6 +155,8 @@ export const USER_NAV = [
   { label: 'Мої проєкти',   path: 'projects' },
   { label: 'Огляд',         path: 'explore' },
   { label: 'Аналітика',     path: 'admin-analytics' },
+  { label: 'Платформа',     path: 'admin' },
+  { label: 'Користувачі',   path: 'admin-users' },
 ];
 export const USER_NAV_BOTTOM = [
   { label: 'Сповіщення', path: 'notifications' },

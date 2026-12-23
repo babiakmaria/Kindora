@@ -9,7 +9,6 @@ const registerSchema = {
       last_name:   { type: 'string', minLength: 1, maxLength: 100 },
       email:       { type: 'string', format: 'email' },
       password:    { type: 'string', minLength: 8 },
-      system_role: { type: 'string', enum: ['volunteer', 'admin'] },
     },
     additionalProperties: false,
   },

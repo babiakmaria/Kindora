@@ -52,12 +52,31 @@ const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, on
 
   const [query,       setQuery]      = useState('');
   const [filter,      setFilter]     = useState('all');
+  const [category,    setCategory]   = useState('');
+  const [tagId,       setTagId]      = useState('');
   const [sort,        setSort]       = useState('default');
   const [view,        setView]       = useState('grid');
   const [isModalOpen, setModalOpen]  = useState(false);
   const [visibleCount, setVisibleCount] = useState(12);
 
   // onAddProject from App.jsx handles the API call and shared state update
+
+  // Offer only the categories and tags that catalog projects really have
+  const categories = useMemo(
+    () => [...new Set(projects.map((p) => p.category))].sort((a, b) => a.localeCompare(b, 'uk')),
+    [projects]
+  );
+  const tagOptions = useMemo(() => {
+    const byId = new Map(projects.flatMap((p) => p.tags ?? []).map((t) => [String(t.id), t.name]));
+    return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'uk'));
+  }, [projects]);
+
+  // A choice that is gone after the list was refreshed no longer filters anything
+  const activeCategory = categories.includes(category) ? category : '';
+  const activeTag      = tagOptions.some(([id]) => id === tagId) ? tagId : '';
+  const hasFilters     = filter !== 'all' || activeCategory !== '' || activeTag !== '';
+
+  const resetFilters = () => { setFilter('all'); setCategory(''); setTagId(''); };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -69,7 +88,9 @@ const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, on
           p.category.toLowerCase().includes(q) ||
           p.desc.toLowerCase().includes(q);
         const matchFilter = filter === 'all' || p.status === filter;
-        return matchSearch && matchFilter;
+        const matchCategory = !activeCategory || p.category === activeCategory;
+        const matchTag      = !activeTag || (p.tags ?? []).some((t) => String(t.id) === activeTag);
+        return matchSearch && matchFilter && matchCategory && matchTag;
       })
       .sort((a, b) => {
         if (sort === 'members')  return b.members  - a.members;
@@ -78,10 +99,10 @@ const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, on
         if (sort === 'az')       return a.title.localeCompare(b.title);
         return 0;
       });
-  }, [projects, query, filter, sort]);
+  }, [projects, query, filter, activeCategory, activeTag, sort]);
 
   // Reset to first page whenever filter, sort, or search changes
-  useEffect(() => { setVisibleCount(12); }, [query, filter, sort]);
+  useEffect(() => { setVisibleCount(12); }, [query, filter, activeCategory, activeTag, sort]);
 
   const visible = filtered.slice(0, visibleCount);
 
@@ -118,6 +139,26 @@ const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, on
             </div>
 
             <div className={styles.toolbarRight}>
+              <select
+                className={`${styles.sortSelect} ${activeCategory ? styles.selectActive : ''}`}
+                value={activeCategory}
+                onChange={(e) => setCategory(e.target.value)}
+                aria-label="Фільтр за категорією"
+              >
+                <option value="">Усі категорії</option>
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+
+              <select
+                className={`${styles.sortSelect} ${activeTag ? styles.selectActive : ''}`}
+                value={activeTag}
+                onChange={(e) => setTagId(e.target.value)}
+                aria-label="Фільтр за тегом"
+              >
+                <option value="">Усі теги</option>
+                {tagOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+
               <select
                 className={styles.sortSelect}
                 value={sort}
@@ -174,10 +215,12 @@ const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, on
               <div className={styles.emptyIcon}></div>
               <h3 className={styles.emptyTitle}>Проєктів не знайдено</h3>
               <p className={styles.emptyDesc}>
-                Спробуйте інше слово або очистіть пошук, щоб переглянути всі проєкти.
+                {hasFilters
+                  ? 'Немає проєктів, які відповідають усім обраним умовам.'
+                  : 'Спробуйте інше слово або очистіть пошук, щоб переглянути всі проєкти.'}
               </p>
-              <Button variant="outline" sm style={{ marginTop: 16 }} onClick={() => setQuery('')}>
-                Очистити пошук
+              <Button variant="outline" sm style={{ marginTop: 16 }} onClick={hasFilters ? resetFilters : () => setQuery('')}>
+                {hasFilters ? 'Скинути фільтри' : 'Очистити пошук'}
               </Button>
             </div>
           ) : (

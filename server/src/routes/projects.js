@@ -2,6 +2,8 @@
 
 const { createProjectSchema, updateProjectSchema } = require('../schemas/projects')
 
+const DATES_ERROR = 'Дата завершення не може бути раніше дати початку'
+
 async function projectRoutes(fastify) {
   const { db } = fastify
 
@@ -128,6 +130,9 @@ async function projectRoutes(fastify) {
     const { title, description, location, icon, icon_bg, category_id, start_date, end_date, tag_ids = [] } = req.body
     const userId = req.user.id
 
+    // Both dates are YYYY-MM-DD (checked by the schema), so they compare as strings
+    if (start_date && end_date && end_date < start_date) return reply.badRequest(DATES_ERROR)
+
     const { rows: inserted } = await db.query(
       `INSERT INTO projects (title, description, location, icon, icon_bg, category_id, start_date, end_date, created_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
@@ -169,6 +174,18 @@ async function projectRoutes(fastify) {
     if (!(await requireProjectManager(req, reply))) return
 
     const { id } = req.params
+    const { start_date, end_date } = req.body
+
+    // Only one of the dates may be sent, so the other one is taken from the DB
+    if (start_date || end_date) {
+      const { rows: check } = await db.query(
+        `SELECT COALESCE($2::date, start_date) > COALESCE($3::date, end_date) AS wrong_order
+         FROM projects WHERE id = $1`,
+        [id, start_date ?? null, end_date ?? null],
+      )
+      if (check[0]?.wrong_order) return reply.badRequest(DATES_ERROR)
+    }
+
     const keys = Object.keys(req.body)
     const sets = keys.map((k, i) => `${k} = $${i + 2}`)
 
@@ -196,11 +213,21 @@ async function projectRoutes(fastify) {
   })
 
   // ── DELETE /api/projects/:id/leave ────────────────────────
+  // The membership becomes inactive; contributed hours and tasks are kept.
   fastify.delete('/:id/leave', { onRequest: [fastify.authenticate] }, async (req, reply) => {
-    await db.query(
-      `UPDATE project_members SET is_active = FALSE WHERE project_id = $1 AND user_id = $2`,
+    const { rows: found } = await db.query('SELECT created_by FROM projects WHERE id = $1', [req.params.id])
+    if (!found[0]) return reply.notFound('Проєкт не знайдено')
+    if (found[0].created_by === req.user.id) {
+      return reply.conflict('Власник не може вийти зі свого проєкту')
+    }
+
+    const { rowCount } = await db.query(
+      `UPDATE project_members SET is_active = FALSE
+       WHERE project_id = $1 AND user_id = $2 AND is_active = TRUE`,
       [req.params.id, req.user.id],
     )
+    if (!rowCount) return reply.conflict('Ви не є учасником цього проєкту')
+
     await notifyMembers(req.params.id, req.user.id, 'user_left', {})
     return reply.code(204).send()
   })
@@ -457,7 +484,8 @@ async function projectRoutes(fastify) {
 
     // ── Time tracking: only when transitioning from not-done → done ──
     if (transitioningToDone) {
-      // Determine whose counters to update: assignee or the person completing it
+      // Both the task and the hours belong to the assignee;
+      // a task without an assignee is credited to the person completing it
       const targetUserId = updatedTask.assignee_id || req.user.id
 
       // Increment tasks_completed for that member
@@ -482,14 +510,14 @@ async function projectRoutes(fastify) {
         await db.query(
           `INSERT INTO activity_logs (project_id, user_id, hours_logged, description, log_date)
            VALUES ($1, $2, $3, $4, $5)`,
-          [projectId, req.user.id, hoursToLog,
+          [projectId, targetUserId, hoursToLog,
            `Задача: ${updatedTask.title}`, today],
         )
         await db.query(
           `UPDATE project_members
            SET hours_contributed = hours_contributed + $1
            WHERE project_id = $2 AND user_id = $3`,
-          [hoursToLog, projectId, req.user.id],
+          [hoursToLog, projectId, targetUserId],
         )
       }
 

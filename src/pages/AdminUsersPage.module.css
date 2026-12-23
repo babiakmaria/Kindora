@@ -1,0 +1,41 @@
+.search { width: 280px; max-width: 100%; }
+
+.tableCard { overflow-x: auto; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text3);
+  border-bottom: 1px solid var(--border);
+}
+.table td {
+  padding: 12px;
+  color: var(--text2);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.table tr:last-child td { border-bottom: none; }
+
+.person { display: flex; align-items: center; gap: 10px; }
+.name   { font-weight: 600; color: var(--text1); }
+.email  { font-size: 12px; color: var(--text2); margin-top: 1px; }
+.date   { white-space: nowrap; }
+
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.actions button { white-space: nowrap; }
+.self    { text-align: right; font-size: 12px; color: var(--text3); }
+
+.message { padding: 24px; text-align: center; font-size: 13px; color: var(--text2); }
+
+.confirmText    { font-size: 14px; line-height: 1.55; color: var(--text2); margin: 0; }
+.confirmError   { font-size: 13px; font-weight: 500; color: #EF4444; margin: 12px 0 0; }
+.confirmActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 20px; }

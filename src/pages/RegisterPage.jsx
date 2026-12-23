@@ -18,7 +18,6 @@ const getStrength = (pw) => {
 const RegisterPage = ({ onNavigate, onLogin }) => {
   const [form, setForm] = useState({
     firstName: '', lastName: '', email: '', password: '',
-    role: 'volunteer',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -39,7 +38,6 @@ const RegisterPage = ({ onNavigate, onLogin }) => {
         lastName:  form.lastName,
         email:     form.email,
         password:  form.password,
-        role:      form.role,
       });
       // onLogin stores the session and opens "Мої проєкти". Calling onNavigate here
       // would still see currentUser as null and redirect to the login page.
@@ -102,24 +100,6 @@ const RegisterPage = ({ onNavigate, onLogin }) => {
             {form.password && (
               <p className={styles.strengthHint}>{strengthLabels[strength]}</p>
             )}
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className="input-label">Я приєднуюсь як</label>
-            <div className={styles.roleRow}>
-              {[
-                { value: 'volunteer', label: 'Волонтер' },
-                { value: 'admin',  label: 'Адміністратор' },
-              ].map((opt) => (
-                <div
-                  key={opt.value}
-                  className={`${styles.roleOption} ${form.role === opt.value ? styles.selected : ''}`}
-                  onClick={() => setForm((prev) => ({ ...prev, role: opt.value }))}
-                >
-                  <div className={styles.roleOptionLabel}>{opt.label}</div>
-                </div>
-              ))}
-            </div>
           </div>
 
           {error && (

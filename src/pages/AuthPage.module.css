@@ -191,26 +191,3 @@
   color: #9CA3AF;
   margin-top: 4px;
 }
-.roleRow {
-  display: flex;
-  gap: 10px;
-}
-.roleOption {
-  flex: 1;
-  border: 1.5px solid #E5E7EB;
-  border-radius: 10px;
-  padding: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.roleOption.selected {
-  border-color: #FF6B9D;
-  background: #FFF0F5;
-}
-.roleOptionIcon { font-size: 18px; margin-bottom: 4px; }
-.roleOptionLabel {
-  font-size: 13px;
-  font-weight: 700;
-  color: #6B7280;
-}
-.roleOption.selected .roleOptionLabel { color: #FF6B9D; }

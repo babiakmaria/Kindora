@@ -88,7 +88,7 @@ const Sidebar = ({ activePage, onNavigate, searchable = false, onSearch, current
         <div className="sb-logo">Kindora</div>
 
         {USER_NAV
-          .filter((item) => item.path !== 'admin-analytics' || currentUser?.system_role === 'admin')
+          .filter((item) => !item.path.startsWith('admin') || currentUser?.system_role === 'admin')
           .map((item) => (
             <div
               key={item.path}

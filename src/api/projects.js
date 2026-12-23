@@ -91,6 +91,15 @@ export const deleteProject = async (projectId) => {
   return handleResponse(res);
 };
 
+// DELETE /api/projects/:id/leave
+export const leaveProject = async (projectId) => {
+  const res = await fetch(`${BASE}/projects/${projectId}/leave`, {
+    method: 'DELETE',
+    headers: headers(),
+  });
+  return handleResponse(res);
+};
+
 // GET /api/categories
 export const fetchCategories = async () => {
   const res = await fetch(`${BASE}/categories`, { headers: headers() });

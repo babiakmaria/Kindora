@@ -1,16 +1,18 @@
 'use strict'
 
+const { updateUserSchema } = require('../schemas/users')
+
 const EDITABLE_FIELDS = ['first_name', 'last_name', 'phone', 'city', 'country', 'bio', 'avatar_color', 'profile_role']
 
 async function userRoutes(fastify) {
   const { db } = fastify
 
-  // ── GET /api/users — all active users (admin only) ───────
+  // ── GET /api/users — all users, blocked included (admin only) ──
   fastify.get('/', { onRequest: [fastify.authenticate] }, async (req, reply) => {
     if (req.user.role !== 'admin') return reply.forbidden()
     const { rows } = await db.query(
-      `SELECT id, first_name, last_name, email, avatar_color, profile_role, system_role, joined_at
-       FROM users WHERE is_active = TRUE ORDER BY first_name, last_name`,
+      `SELECT id, first_name, last_name, email, avatar_color, profile_role, system_role, is_active, joined_at
+       FROM users ORDER BY first_name, last_name`,
     )
     return rows
   })
@@ -40,10 +42,13 @@ async function userRoutes(fastify) {
   })
 
   // ── GET /api/users/:id ─────────────────────────────────────
+  // Public profile: contacts are never returned here. Users get their own
+  // email and phone from GET /api/auth/me.
   fastify.get('/:id', async (req, reply) => {
     const { rows } = await db.query('SELECT * FROM user_stats WHERE id = $1', [req.params.id])
     if (!rows[0]) return reply.notFound('Користувача не знайдено')
-    return rows[0]
+    const { email: _email, phone: _phone, ...profile } = rows[0]
+    return profile
   })
 
   // ── GET /api/users/:id/skills ──────────────────────────────
@@ -112,6 +117,26 @@ async function userRoutes(fastify) {
        RETURNING id, first_name, last_name, email, phone, city, country, bio, avatar_color, profile_role, system_role`,
       [req.user.id, ...Object.values(fields)],
     )
+    return rows[0]
+  })
+
+  // ── PATCH /api/users/:id  { system_role?, is_active? } (admin only) ──
+  fastify.patch('/:id', { onRequest: [fastify.authenticate], schema: updateUserSchema }, async (req, reply) => {
+    if (req.user.role !== 'admin') return reply.forbidden()
+    // Keeps at least one working admin account on the platform
+    if (req.params.id === req.user.id) {
+      return reply.conflict('Не можна змінити роль або заблокувати самого себе')
+    }
+
+    const { system_role, is_active } = req.body
+    const { rows } = await db.query(
+      `UPDATE users
+       SET system_role = COALESCE($2, system_role), is_active = COALESCE($3, is_active)
+       WHERE id = $1
+       RETURNING id, first_name, last_name, email, avatar_color, profile_role, system_role, is_active, joined_at`,
+      [req.params.id, system_role ?? null, is_active ?? null],
+    )
+    if (!rows[0]) return reply.notFound('Користувача не знайдено')
     return rows[0]
   })
 

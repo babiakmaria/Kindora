@@ -12,6 +12,7 @@ import ProfilePage         from './pages/ProfilePage';
 import UserProfilePage     from './pages/UserProfilePage';
 import AdminDashboard      from './pages/AdminDashboard';
 import AnalyticsPage       from './pages/AnalyticsPage';
+import AdminUsersPage      from './pages/AdminUsersPage';
 import NotificationsPage   from './pages/NotificationsPage';
 import MyProjectsPage      from './pages/MyProjectsPage';
 import { PROJECTS }        from './data/data';
@@ -33,6 +34,7 @@ const PAGES = {
   'user-profile':     UserProfilePage,
   admin:              AdminDashboard,
   'admin-analytics':  AnalyticsPage,
+  'admin-users':      AdminUsersPage,
   notifications:      NotificationsPage,
 };
 
@@ -50,6 +52,7 @@ function App() {
   const [previousPage,     setPreviousPage]     = useState('projects');
   const [selectedProject,  setSelectedProject]  = useState(null);
   const [selectedUser,     setSelectedUser]     = useState(null);
+  const [profileSection,   setProfileSection]   = useState(null); // section to scroll to on the profile page
 
   // ── Auth state ─────────────────────────────────────────
   const [currentUser, setCurrentUser] = useState(null);
@@ -153,6 +156,7 @@ function App() {
       setSelectedProject(payload);
       setPreviousPage(page);
     }
+    setProfileSection(target === 'profile' ? payload ?? null : null);
     if (target === 'user-profile' && payload) {
       setSelectedUser(payload);
     }
@@ -161,7 +165,7 @@ function App() {
     if (target === 'profile') {
       getMe().then(setCurrentUser).catch(() => {});
     }
-    if (target === 'explore' || target === 'projects') refreshProjects();
+    if (target === 'explore' || target === 'projects' || target === 'admin' || target === 'notifications') refreshProjects();
     if (PAGES[target]) setPage(target);
   };
 
@@ -271,6 +275,7 @@ function App() {
       project={selectedProject}
       fromPage={previousPage}
       user={selectedUser}
+      section={profileSection}
       currentUser={currentUser}
       resetToken={resetToken}
       onPasswordReset={handlePasswordReset}

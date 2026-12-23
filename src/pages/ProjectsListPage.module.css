@@ -80,6 +80,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* ── Filter pill ── */
@@ -115,6 +116,11 @@
   font-family: inherit;
 }
 .sortSelect:focus { border-color: var(--pk1); }
+.selectActive {
+  border-color: var(--pk1);
+  color: var(--pk1);
+  background: var(--pk3);
+}
 
 /* ── View toggle ── */
 .viewToggle {

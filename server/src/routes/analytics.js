@@ -3,9 +3,15 @@
 async function analyticsRoutes(fastify) {
   const { db } = fastify
 
+  // Every analytics route is for platform admins only
+  fastify.addHook('onRequest', fastify.authenticate)
+  fastify.addHook('onRequest', async (req, reply) => {
+    if (req.user.role !== 'admin') return reply.forbidden('Доступно лише адміністратору')
+  })
+
   // GET /api/analytics/stats
   // Returns the four overview stats for the currently authenticated admin.
-  fastify.get('/stats', { onRequest: [fastify.authenticate] }, async (req) => {
+  fastify.get('/stats', async (req) => {
     const adminId = req.user.id
 
     // Unique volunteers across all projects owned by this admin.
@@ -73,7 +79,7 @@ async function analyticsRoutes(fastify) {
   // GET /api/analytics/spending?months=6
   // Returns monthly spending totals (sum of task prices) for the admin's projects.
   // Months with no tasks return total: 0 so the chart always has a full series.
-  fastify.get('/spending', { onRequest: [fastify.authenticate] }, async (req) => {
+  fastify.get('/spending', async (req) => {
     const adminId = req.user.id
     const months  = Math.min(Math.max(parseInt(req.query.months, 10) || 6, 1), 24)
 
@@ -113,7 +119,7 @@ async function analyticsRoutes(fastify) {
   // completing a task already inserts its hours there, so adding
   // tasks.logged_hours on top would count those hours twice.
   // Months with no logs return hours: 0 so the chart always has a full series.
-  fastify.get('/hours', { onRequest: [fastify.authenticate] }, async (req) => {
+  fastify.get('/hours', async (req) => {
     const adminId = req.user.id
     const months  = Math.min(Math.max(parseInt(req.query.months, 10) || 6, 1), 24)
 
@@ -149,9 +155,7 @@ async function analyticsRoutes(fastify) {
 
   // GET /api/analytics/platform
   // Platform-wide stats for the admin dashboard stat cards.
-  // Requires authentication; frontend already restricts this page to admins.
-  fastify.get('/platform', { onRequest: [fastify.authenticate] }, async (req) => {
-
+  fastify.get('/platform', async () => {
     const { rows } = await db.query(`
       SELECT
         (SELECT COUNT(*) FROM projects)::int                                        AS total_projects,
@@ -170,7 +174,7 @@ async function analyticsRoutes(fastify) {
   // GET /api/analytics/report
   // Returns a per-project summary for the export report.
   // Each row: { title, status, members (array of names), totalHours, totalSpent }
-  fastify.get('/report', { onRequest: [fastify.authenticate] }, async (req) => {
+  fastify.get('/report', async (req) => {
     const adminId = req.user.id
 
     const { rows } = await db.query(
@@ -231,7 +235,7 @@ async function analyticsRoutes(fastify) {
   //   avgProgress         — average task-based progress across non-archived projects
   //   activeThisWeek      — distinct assignees who completed ≥1 task this calendar week
   //   avgMembersPerProject — average active member count per project
-  fastify.get('/key-metrics', { onRequest: [fastify.authenticate] }, async (req) => {
+  fastify.get('/key-metrics', async (req) => {
     const adminId = req.user.id
 
     // Average progress (derived from tasks, same formula as project_summary view)
@@ -290,7 +294,7 @@ async function analyticsRoutes(fastify) {
   // GET /api/analytics/categories
   // Returns project counts per category for projects created by the authenticated admin.
   // Only categories that have at least one project are included, sorted by count descending.
-  fastify.get('/categories', { onRequest: [fastify.authenticate] }, async (req) => {
+  fastify.get('/categories', async (req) => {
     const adminId = req.user.id
 
     const { rows } = await db.query(
@@ -311,7 +315,7 @@ async function analyticsRoutes(fastify) {
   // Categorizes each unique volunteer across the admin's non-archived projects
   // into exactly one bucket using priority: permanent team member > new joiner > one-time.
   // Returns { total, newVolunteers, permanentMembers, oneTimeParticipants }.
-  fastify.get('/volunteer-distribution', { onRequest: [fastify.authenticate] }, async (req) => {
+  fastify.get('/volunteer-distribution', async (req) => {
     const adminId = req.user.id
 
     const { rows } = await db.query(
