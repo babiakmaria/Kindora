@@ -4,6 +4,8 @@ import './styles/globals.css';
 import LandingPage         from './pages/LandingPage';
 import LoginPage           from './pages/LoginPage';
 import RegisterPage        from './pages/RegisterPage';
+import ForgotPasswordPage  from './pages/ForgotPasswordPage';
+import ResetPasswordPage   from './pages/ResetPasswordPage';
 import ProjectsListPage    from './pages/ProjectsListPage';
 import ProjectDetailPage   from './pages/ProjectDetailPage';
 import ProfilePage         from './pages/ProfilePage';
@@ -14,13 +16,16 @@ import NotificationsPage   from './pages/NotificationsPage';
 import MyProjectsPage      from './pages/MyProjectsPage';
 import { PROJECTS }        from './data/data';
 import { getMe }           from './api/auth';
-import { fetchProjects, createProject, mapProject, updateProject, deleteProject, joinProject, leaveProject } from './api/projects';
+import { fetchProjects, createProject, mapProject, updateProject, deleteProject } from './api/projects';
+import { applyToProject } from './api/applications';
 
 // ── Page registry ─────────────────────────────────────────
 const PAGES = {
   landing:            LandingPage,
   login:              LoginPage,
   register:           RegisterPage,
+  'forgot-password':  ForgotPasswordPage,
+  'reset-password':   ResetPasswordPage,
   projects:           MyProjectsPage,
   explore:            ProjectsListPage,
   'project-detail':   ProjectDetailPage,
@@ -32,10 +37,16 @@ const PAGES = {
 };
 
 // Pages that don't require authentication
-const PUBLIC_PAGES = new Set(['landing', 'login', 'register']);
+const PUBLIC_PAGES = new Set(['landing', 'login', 'register', 'forgot-password', 'reset-password']);
+
+// The link in the password reset email looks like http://site/#reset-password=<token>
+const RESET_HASH = '#reset-password=';
+const readResetToken = () =>
+  (window.location.hash.startsWith(RESET_HASH) ? window.location.hash.slice(RESET_HASH.length) : null);
 
 function App() {
-  const [page,             setPage]            = useState('landing');
+  const [resetToken,       setResetToken]       = useState(readResetToken);
+  const [page,             setPage]            = useState(resetToken !== null ? 'reset-password' : 'landing');
   const [previousPage,     setPreviousPage]     = useState('projects');
   const [selectedProject,  setSelectedProject]  = useState(null);
   const [selectedUser,     setSelectedUser]     = useState(null);
@@ -63,6 +74,18 @@ function App() {
       .finally(() => setAuthLoading(false));
   }, []);
 
+  // ── Reset link opened in a tab where the app is already running ──
+  useEffect(() => {
+    const handleHashChange = () => {
+      const token = readResetToken();
+      if (token === null) return;
+      setResetToken(token);
+      setPage('reset-password');
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   // ── Load projects from API once user is known ──────────
   useEffect(() => {
     if (authLoading) return; // wait until session is resolved
@@ -76,6 +99,14 @@ function App() {
         setProjectsReady(true);
       });
   }, [authLoading, currentUser?.id]);
+
+  // Refetch when a project list is opened, so that a decision on an application
+  // shows up without signing in again.
+  const refreshProjects = () => {
+    fetchProjects()
+      .then((rows) => setProjects(rows.map((p) => mapProject(p, currentUser?.id))))
+      .catch(() => {});
+  };
 
   // ── Auth handlers ──────────────────────────────────────
   const handleLogin = ({ token, user }) => {
@@ -101,8 +132,19 @@ function App() {
     setPage('landing');
   };
 
+  // After a password reset the user signs in again with the new password
+  const handlePasswordReset = () => {
+    localStorage.removeItem('kindora_token');
+    setCurrentUser(null);
+  };
+
   // ── Navigation ─────────────────────────────────────────
   const navigate = (target, payload) => {
+    // Leaving the reset page: remove the token from the address bar
+    if (page === 'reset-password') {
+      window.history.replaceState(null, '', window.location.pathname);
+      setResetToken(null);
+    }
     if (!PUBLIC_PAGES.has(target) && !currentUser) {
       setPage('login');
       return;
@@ -119,6 +161,7 @@ function App() {
     if (target === 'profile') {
       getMe().then(setCurrentUser).catch(() => {});
     }
+    if (target === 'explore' || target === 'projects') refreshProjects();
     if (PAGES[target]) setPage(target);
   };
 
@@ -142,29 +185,21 @@ function App() {
     );
   };
 
-  const handleToggleJoin = async (id) => {
+  // Joining goes through an application: the project creator has to approve it first
+  const handleApply = async (id) => {
     const project = projects.find((p) => p.id === id);
-    if (!project) return;
+    if (!project || project.joined) return;
 
-    const wasJoined = project.joined;
-
-    // Optimistic update
-    setProjects((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, joined: !wasJoined } : p))
+    const setStatus = (applicationStatus) => setProjects((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, applicationStatus } : p))
     );
 
+    setStatus('pending'); // optimistic update
     try {
-      if (wasJoined) {
-        await leaveProject(id);
-      } else {
-        await joinProject(id);
-      }
+      await applyToProject(id);
     } catch (err) {
-      // Revert on failure
-      setProjects((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, joined: wasJoined } : p))
-      );
-      console.error('Не вдалося змінити участь у проєкті:', err.message);
+      setStatus(project.applicationStatus); // revert on failure
+      console.error('Не вдалося подати заявку:', err.message);
     }
   };
 
@@ -194,7 +229,16 @@ function App() {
       );
       // Sync selectedProject so project detail page reflects the new status
       setSelectedProject((prev) =>
-        prev?.id === id ? { ...prev, status: updated.status ?? data.status ?? prev.status } : prev
+        prev?.id === id
+          ? {
+              ...prev,
+              title:  updated.title,
+              desc:   updated.description || '',
+              icon:   updated.icon,
+              iconBg: updated.icon_bg,
+              status: updated.status ?? data.status ?? prev.status,
+            }
+          : prev
       );
     } catch (err) {
       console.error('Не вдалося оновити проєкт:', err.message);
@@ -220,7 +264,7 @@ function App() {
       onNavigate={navigate}
       projects={projects}
       onAddProject={handleAddProject}
-      onToggleJoin={handleToggleJoin}
+      onApply={handleApply}
       onUpdateProject={handleUpdateProject}
       onDeleteProject={handleDeleteProject}
       onSyncProject={handleSyncProject}
@@ -228,6 +272,8 @@ function App() {
       fromPage={previousPage}
       user={selectedUser}
       currentUser={currentUser}
+      resetToken={resetToken}
+      onPasswordReset={handlePasswordReset}
       onLogin={handleLogin}
       onLogout={handleLogout}
       onUserUpdate={handleUserUpdate}

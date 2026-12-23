@@ -27,4 +27,44 @@ const loginSchema = {
   },
 }
 
-module.exports = { registerSchema, loginSchema }
+const forgotPasswordSchema = {
+  body: {
+    type: 'object',
+    required: ['email'],
+    properties: {
+      email: { type: 'string', format: 'email' },
+    },
+    additionalProperties: false,
+  },
+}
+
+const verifyResetTokenSchema = {
+  body: {
+    type: 'object',
+    required: ['token'],
+    properties: {
+      token: { type: 'string', minLength: 1, maxLength: 200 },
+    },
+    additionalProperties: false,
+  },
+}
+
+const resetPasswordSchema = {
+  body: {
+    type: 'object',
+    required: ['token', 'password'],
+    properties: {
+      token:    { type: 'string', minLength: 1, maxLength: 200 },
+      password: { type: 'string', minLength: 8 },
+    },
+    additionalProperties: false,
+  },
+}
+
+module.exports = {
+  registerSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  verifyResetTokenSchema,
+  resetPasswordSchema,
+}

@@ -8,6 +8,7 @@ import { ProjectIcon } from '../utils/projectIcon';
 import { fetchAnalyticsStats, fetchProjectsByCategory, fetchKeyMetrics, fetchReport, fetchVolunteerDistribution } from '../api/analytics';
 import { fetchProjects, mapProject } from '../api/projects';
 import SpendingChart from '../components/common/SpendingChart';
+import HoursChart from '../components/common/HoursChart';
 
 // Static accent colors and labels for the four overview stat cards.
 // Values are replaced with live data fetched from the API.
@@ -222,6 +223,9 @@ const AnalyticsPage = ({ onNavigate, currentUser, onLogout }) => {
 
             <SpendingChart />
           </div>
+
+          {/* Volunteer hours by month — full width */}
+          <HoursChart />
 
           {/* Charts row 2 */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>

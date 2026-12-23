@@ -2,6 +2,7 @@ import React from 'react';
 import Badge from '../common/Badge';
 import ProgressBar from '../common/ProgressBar';
 import Button from '../common/Button';
+import JoinButton from './JoinButton';
 import styles from './ProjectCard.module.css';
 import { ProjectIcon } from '../../utils/projectIcon';
 
@@ -25,14 +26,12 @@ const MemberStack = ({ colors, total }) => (
   </div>
 );
 
-const ProjectCard = ({ project, view = 'grid', onToggleJoin, onNavigate }) => {
+const ProjectCard = ({ project, view = 'grid', onApply, onNavigate }) => {
   const isList = view === 'list';
   const { icon, iconBg, title, desc, status, statusLabel, members, memberColors, progress, due, joined, location } = project;
 
-  const handleJoin = (e) => {
-    e.stopPropagation();
-    onToggleJoin && onToggleJoin(project.id);
-  };
+  // Members open the project; finished projects no longer take applications
+  const canOpenOnly = joined || status === 'completed' || status === 'archived';
 
   const handleOpen = (e) => {
     e.stopPropagation();
@@ -68,14 +67,12 @@ const ProjectCard = ({ project, view = 'grid', onToggleJoin, onNavigate }) => {
           <div style={{ width: 140 }}>
             <ProgressBar value={progress} status={status} />
           </div>
-          {joined ? (
+          {canOpenOnly ? (
             <Button variant="outline" sm onClick={handleOpen}>
               Відкрити проєкт
             </Button>
           ) : (
-            <Button variant="outline" sm onClick={handleJoin}>
-              Приєднатись
-            </Button>
+            <JoinButton project={project} onApply={onApply} variant="outline" />
           )}
         </div>
       </div>
@@ -112,7 +109,7 @@ const ProjectCard = ({ project, view = 'grid', onToggleJoin, onNavigate }) => {
       )}
 
       <div style={{ marginTop: 12 }}>
-        {joined ? (
+        {canOpenOnly ? (
           <Button
             variant="outline"
             sm
@@ -122,14 +119,7 @@ const ProjectCard = ({ project, view = 'grid', onToggleJoin, onNavigate }) => {
             Відкрити проєкт
           </Button>
         ) : (
-          <Button
-            variant="primary"
-            sm
-            onClick={handleJoin}
-            style={{ width: '100%', justifyContent: 'center' }}
-          >
-            Приєднатись
-          </Button>
+          <JoinButton project={project} onApply={onApply} style={{ width: '100%', justifyContent: 'center' }} />
         )}
       </div>
     </div>

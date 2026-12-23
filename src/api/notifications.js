@@ -18,6 +18,10 @@ const handle = async (res) => {
 const TYPE_MAP = { user_joined: 'join' };
 
 const deriveType = (row) => {
+  if (row.payload?.action === 'application_submitted') return 'application_submitted';
+  if (row.type === 'application_reviewed') {
+    return row.payload?.status === 'approved' ? 'application_approved' : 'application_rejected';
+  }
   const base = TYPE_MAP[row.type] || row.type;
   if (base !== 'task_completed') return base;
   const { hours, price } = row.payload || {};

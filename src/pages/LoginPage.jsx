@@ -55,7 +55,16 @@ const LoginPage = ({ onNavigate, onLogin }) => {
           </div>
 
           <div className={styles.formGroup}>
-            <label className="input-label">Пароль</label>
+            <label className="input-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Пароль</span>
+              <button
+                type="button"
+                onClick={() => onNavigate('forgot-password')}
+                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--pk1)', font: 'inherit', cursor: 'pointer' }}
+              >
+                Забули пароль?
+              </button>
+            </label>
             <input
               className="input"
               type="password"

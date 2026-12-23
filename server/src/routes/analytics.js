@@ -107,6 +107,46 @@ async function analyticsRoutes(fastify) {
     return rows
   })
 
+  // GET /api/analytics/hours?months=N
+  // Volunteer hours per month across the admin's projects, plus how many
+  // distinct volunteers logged time that month. Source is activity_logs only:
+  // completing a task already inserts its hours there, so adding
+  // tasks.logged_hours on top would count those hours twice.
+  // Months with no logs return hours: 0 so the chart always has a full series.
+  fastify.get('/hours', { onRequest: [fastify.authenticate] }, async (req) => {
+    const adminId = req.user.id
+    const months  = Math.min(Math.max(parseInt(req.query.months, 10) || 6, 1), 24)
+
+    const { rows } = await db.query(
+      `WITH month_series AS (
+         SELECT TO_CHAR(
+           generate_series(
+             date_trunc('month', NOW()) - ($2::int - 1) * INTERVAL '1 month',
+             date_trunc('month', NOW()),
+             '1 month'::interval
+           ),
+           'YYYY-MM'
+         ) AS month
+       )
+       SELECT
+         ms.month,
+         COALESCE(SUM(admin_logs.hours_logged), 0)::float AS hours,
+         COUNT(DISTINCT admin_logs.user_id)::int          AS volunteers
+       FROM month_series ms
+       LEFT JOIN (
+         SELECT al.hours_logged, al.user_id, TO_CHAR(al.log_date, 'YYYY-MM') AS log_month
+         FROM   activity_logs al
+         JOIN   projects      p ON p.id = al.project_id
+         WHERE  p.created_by = $1
+       ) admin_logs ON admin_logs.log_month = ms.month
+       GROUP  BY ms.month
+       ORDER  BY ms.month`,
+      [adminId, months],
+    )
+
+    return rows
+  })
+
   // GET /api/analytics/platform
   // Platform-wide stats for the admin dashboard stat cards.
   // Requires authentication; frontend already restricts this page to admins.

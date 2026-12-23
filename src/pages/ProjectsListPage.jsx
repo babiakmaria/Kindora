@@ -47,12 +47,8 @@ const FilterPill = ({ item, active, onClick }) => {
 };
 
 // ─────────────────────────────────────────────────────────
-const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, onToggleJoin, currentUser, onLogout }) => {
-  const [localProjects, setLocalProjects] = useState(PROJECTS);
-  const projects    = projectsProp ?? localProjects;
-  const toggleJoin  = onToggleJoin ?? ((id) =>
-    setLocalProjects((prev) => prev.map((p) => (p.id === id ? { ...p, joined: !p.joined } : p)))
-  );
+const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, onApply, currentUser, onLogout }) => {
+  const projects = projectsProp ?? PROJECTS;
 
   const [query,       setQuery]      = useState('');
   const [filter,      setFilter]     = useState('all');
@@ -191,7 +187,7 @@ const ProjectsListPage = ({ onNavigate, projects: projectsProp, onAddProject, on
                   key={p.id}
                   project={p}
                   view={view}
-                  onToggleJoin={toggleJoin}
+                  onApply={onApply}
                   onNavigate={onNavigate}
                 />
               ))}

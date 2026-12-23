@@ -86,6 +86,29 @@
   max-width: 280px;
 }
 
+.editBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radpill);
+  border: 1.5px solid var(--border);
+  background: var(--neu);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.editBtn:hover {
+  border-color: var(--pk1);
+  color: var(--pk1);
+  background: var(--pk3);
+}
+
 .deleteBtn {
   display: inline-flex;
   align-items: center;
@@ -1143,6 +1166,15 @@
   display: block;
 }
 
+.todoDesc {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .todoMeta {
   display: flex;
   align-items: center;
@@ -1208,6 +1240,21 @@
   white-space: nowrap;
   flex-shrink: 0;
   border: 1px solid #A7F3D0;
+}
+
+.todoDueTag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text2);
+  background: var(--neu);
+  border-radius: 20px;
+  padding: 1px 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.todoDueTagLate {
+  color: #EF4444;
+  background: #FEF2F2;
 }
 
 /* Price input row used in add-form and time-tracking popup */
@@ -1302,7 +1349,9 @@
   border: 1.5px solid var(--pk2);
   border-radius: var(--rad);
   background: var(--pk3);
-  flex-shrink: 0;
+  /* On short screens the form scrolls instead of being cut off */
+  min-height: 0;
+  overflow-y: auto;
   animation: formSlideIn 0.16s ease;
 }
 
@@ -1331,6 +1380,13 @@
   box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
 }
 .addFormInput::placeholder { color: var(--text3); }
+
+.addFormTextarea {
+  margin-bottom: 0;
+  line-height: 1.45;
+  resize: vertical;
+  max-height: 140px;
+}
 
 .addFormRow {
   margin-bottom: 12px;
@@ -1414,6 +1470,11 @@
   display: flex;
   gap: 7px;
   margin-top: 4px;
+  position: sticky;
+  bottom: -14px;
+  margin-bottom: -14px;
+  padding: 8px 0 14px;
+  background: var(--pk3);
 }
 
 .addFormCancel {

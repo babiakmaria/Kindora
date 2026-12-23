@@ -16,6 +16,21 @@ async function projectRoutes(fastify) {
     return rows.length > 0
   }
 
+  // Only the project creator or a system admin may change the project itself.
+  // Sends 404/403 and returns false when the request must not proceed.
+  async function requireProjectManager(req, reply) {
+    const { rows } = await db.query('SELECT created_by FROM projects WHERE id = $1', [req.params.id])
+    if (!rows[0]) {
+      reply.notFound('Проєкт не знайдено')
+      return false
+    }
+    if (rows[0].created_by !== req.user.id && req.user.role !== 'admin') {
+      reply.forbidden('Тільки власник проєкту або адміністратор може змінювати проєкт')
+      return false
+    }
+    return true
+  }
+
   // Validates that assignee_id exists and is an active member of the project
   async function validateAssignee(projectId, assigneeId, reply) {
     const { rows } = await db.query(
@@ -86,7 +101,11 @@ async function projectRoutes(fastify) {
       WHERE pm.project_id = ps.id
         AND pm.user_id    = $${params.length}
         AND pm.is_active  = TRUE
-    ) AS is_member`
+    ) AS is_member,
+    (
+      SELECT pa.status FROM project_applications pa
+      WHERE pa.project_id = ps.id AND pa.user_id = $${params.length}
+    ) AS application_status`
 
     const { rows } = await db.query(
       `SELECT ps.*, ${memberExpr}
@@ -147,18 +166,22 @@ async function projectRoutes(fastify) {
 
   // ── PATCH /api/projects/:id ────────────────────────────────
   fastify.patch('/:id', { onRequest: [fastify.authenticate], schema: updateProjectSchema }, async (req, reply) => {
+    if (!(await requireProjectManager(req, reply))) return
+
     const { id } = req.params
     const keys = Object.keys(req.body)
     const sets = keys.map((k, i) => `${k} = $${i + 2}`)
 
-    const { rows } = await db.query(
-      `UPDATE projects SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+    const { rowCount } = await db.query(
+      `UPDATE projects SET ${sets.join(', ')} WHERE id = $1`,
       [id, ...Object.values(req.body)],
     )
-    if (!rows[0]) return reply.notFound('Проєкт не знайдено')
+    if (!rowCount) return reply.notFound('Проєкт не знайдено')
 
     await notifyMembers(id, req.user.id, 'project_updated', { fields: keys })
 
+    // Same shape as the list: category, tags, member count and live progress included
+    const { rows } = await db.query('SELECT * FROM project_summary WHERE id = $1', [id])
     return rows[0]
   })
 
@@ -170,22 +193,6 @@ async function projectRoutes(fastify) {
     )
     if (!rowCount) return reply.notFound('Проєкт не знайдено або доступ заборонено')
     return reply.code(204).send()
-  })
-
-  // ── POST /api/projects/:id/join ────────────────────────────
-  fastify.post('/:id/join', {
-    onRequest: [fastify.authenticate],
-    schema: { body: { type: 'object', additionalProperties: true } },
-  }, async (req, reply) => {
-    const { rows } = await db.query(
-      `INSERT INTO project_members (project_id, user_id)
-       VALUES ($1, $2)
-       ON CONFLICT (project_id, user_id) DO UPDATE SET is_active = TRUE
-       RETURNING *`,
-      [req.params.id, req.user.id],
-    )
-    await notifyMembers(req.params.id, req.user.id, 'user_joined', {})
-    return reply.code(201).send(rows[0])
   })
 
   // ── DELETE /api/projects/:id/leave ────────────────────────
@@ -227,6 +234,14 @@ async function projectRoutes(fastify) {
        VALUES ($1, $2)
        ON CONFLICT (project_id, user_id) DO UPDATE SET is_active = TRUE`,
       [req.params.id, user_id],
+    )
+
+    // Adding someone directly also settles their pending application
+    await db.query(
+      `UPDATE project_applications
+       SET status = 'approved', reviewed_by = $3, reviewed_at = NOW()
+       WHERE project_id = $1 AND user_id = $2 AND status = 'pending'`,
+      [req.params.id, user_id, req.user.id],
     )
 
     // Return the full member row so the frontend can render the avatar immediately
@@ -719,6 +734,7 @@ async function projectRoutes(fastify) {
   fastify.post('/:id/tags', { onRequest: [fastify.authenticate] }, async (req, reply) => {
     const { tag_id } = req.body
     if (!tag_id) return reply.badRequest('tag_id обовʼязковий')
+    if (!(await requireProjectManager(req, reply))) return
 
     await db.query(
       `INSERT INTO project_tags (project_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
@@ -729,6 +745,8 @@ async function projectRoutes(fastify) {
 
   // ── DELETE /api/projects/:id/tags/:tagId ──────────────────
   fastify.delete('/:id/tags/:tagId', { onRequest: [fastify.authenticate] }, async (req, reply) => {
+    if (!(await requireProjectManager(req, reply))) return
+
     await db.query(
       `DELETE FROM project_tags WHERE project_id = $1 AND tag_id = $2`,
       [req.params.id, req.params.tagId],

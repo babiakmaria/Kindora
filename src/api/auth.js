@@ -57,7 +57,17 @@ export const forgotPassword = async ({ email }) => {
     headers: headers(),
     body: JSON.stringify({ email }),
   });
-  return handleResponse(res); // { sent: true, reset_token? }
+  return handleResponse(res); // { sent: true }
+};
+
+// POST /api/auth/reset-password/verify
+export const verifyResetToken = async (token) => {
+  const res = await fetch(`${BASE}/auth/reset-password/verify`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ token }),
+  });
+  return handleResponse(res); // { status: 'valid' | 'expired' | 'used' | 'invalid' }
 };
 
 // POST /api/auth/reset-password

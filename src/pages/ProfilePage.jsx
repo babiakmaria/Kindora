@@ -6,6 +6,7 @@ import styles   from './ProfilePage.module.css';
 import { ProjectIcon } from '../utils/projectIcon';
 import { updateProfile, fetchUserProjects, fetchUserTeam, fetchUserActivity, addTeamMember, removeTeamMember } from '../api/users';
 import { searchUsers } from '../api/tasks';
+import { fetchIncomingApplications, reviewApplication } from '../api/applications';
 
 const BIO_MAX = 400;
 
@@ -74,6 +75,11 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
   const [activityLogs,  setActivityLogs]  = useState([]);
   const [dataLoading,   setDataLoading]   = useState(true);
 
+  // Pending applications to projects this user created
+  const [applications,     setApplications]     = useState([]);
+  const [reviewingId,      setReviewingId]      = useState(null);
+  const [applicationError, setApplicationError] = useState('');
+
   // Team state — persisted in the DB via /api/users/me/team
   const [team,              setTeam]              = useState([]);
   const [editingTeam,       setEditingTeam]       = useState(false);
@@ -99,7 +105,9 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
       fetchUserProjects(currentUser.id).catch(() => []),
       fetchUserTeam(currentUser.id).catch(() => []),
       fetchUserActivity(currentUser.id, dateFrom, dateTo).catch(() => []),
-    ]).then(([pr, tm, logs]) => {
+      fetchIncomingApplications().catch(() => []),
+    ]).then(([pr, tm, logs, apps]) => {
+      setApplications(apps);
       setUserProjects(pr);
       setActivityLogs(logs);
       setTeam(tm.map((m) => ({
@@ -295,6 +303,22 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
 
   // ── Team helpers ───────────────────────────────────────────
   const isAdmin  = currentUser?.system_role === 'admin';
+  const showApplications = isAdmin || applications.length > 0
+    || userProjects.some((p) => p.created_by === currentUser?.id);
+
+  const handleReview = async (id, status) => {
+    setReviewingId(id);
+    setApplicationError('');
+    try {
+      await reviewApplication(id, status);
+      setApplications((prev) => prev.filter((a) => a.id !== id));
+    } catch (err) {
+      setApplicationError(err.message || 'Не вдалося зберегти рішення. Спробуйте ще раз.');
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
   const isOnTeam = (id) => team.some((m) => m.id === id);
 
   const addMember = async (person) => {
@@ -653,6 +677,51 @@ const ProfilePage = ({ onNavigate, currentUser, onLogout, onUserUpdate }) => {
                 </div>
               </div>
             </div>
+
+            {/* Applications to the user's own projects */}
+            {showApplications && (
+              <div className="section-card" style={{ gridColumn: '1 / -1' }}>
+                <div className="section-head">
+                  <div className="section-title">Заявки на участь</div>
+                  {applications.length > 0 && (
+                    <span className="badge badge-pink">{applications.length}</span>
+                  )}
+                </div>
+                {applicationError && <p className={styles.fieldError} style={{ marginBottom: 10 }}>{applicationError}</p>}
+                {dataLoading ? (
+                  <p style={{ fontSize: 13, color: 'var(--text3)', padding: '8px 0' }}>Завантаження…</p>
+                ) : applications.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {applications.map((a) => (
+                      <div key={a.id} className={styles.historyItem} style={{ flexWrap: 'wrap' }}>
+                        <div className={styles.teamAvatar} style={{ background: a.avatar_color || '#6B7280' }}>
+                          {getInitials(a)}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 180 }}>
+                          <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)' }}>{getFullName(a)}</p>
+                          <p style={{ fontSize: 11, color: 'var(--text3)' }}>
+                            {a.project_title} · {new Date(a.applied_at).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' })}
+                          </p>
+                          {a.message && (
+                            <p style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{a.message}</p>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <Button variant="primary" sm disabled={reviewingId === a.id} onClick={() => handleReview(a.id, 'approved')}>
+                            Погодити
+                          </Button>
+                          <Button variant="ghost" sm disabled={reviewingId === a.id} onClick={() => handleReview(a.id, 'rejected')}>
+                            Відхилити
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p style={{ fontSize: 13, color: 'var(--text3)', padding: '8px 0' }}>Нових заявок немає.</p>
+                )}
+              </div>
+            )}
 
             {/* Participation history */}
             <div className="section-card" style={{ gridColumn: '1 / -1' }}>

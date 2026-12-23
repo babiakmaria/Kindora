@@ -44,6 +44,8 @@ export const mapProject = (p, currentUserId) => ({
   // is_member comes from the server when the request was authenticated;
   // fall back to created_by check for any unauthenticated responses
   joined:        p.is_member ?? (currentUserId != null && p.created_by === currentUserId),
+  // null | 'pending' | 'approved' | 'rejected' | 'withdrawn'
+  applicationStatus: p.application_status ?? null,
   location:      p.location  || '',
   createdBy:     p.created_by,
   tags:          Array.isArray(p.tags) ? p.tags : [],
@@ -86,26 +88,6 @@ export const deleteProject = async (projectId) => {
     method: 'DELETE',
     headers: headers(),
   });
-  return handleResponse(res);
-};
-
-// POST /api/projects/:id/join
-export const joinProject = async (projectId) => {
-  const res = await fetch(`${BASE}/projects/${projectId}/join`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({}),
-  });
-  return handleResponse(res);
-};
-
-// DELETE /api/projects/:id/leave
-export const leaveProject = async (projectId) => {
-  const res = await fetch(`${BASE}/projects/${projectId}/leave`, {
-    method: 'DELETE',
-    headers: headers(),
-  });
-  if (res.status === 204) return;
   return handleResponse(res);
 };
 

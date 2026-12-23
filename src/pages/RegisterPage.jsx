@@ -41,8 +41,9 @@ const RegisterPage = ({ onNavigate, onLogin }) => {
         password:  form.password,
         role:      form.role,
       });
+      // onLogin stores the session and opens "Мої проєкти". Calling onNavigate here
+      // would still see currentUser as null and redirect to the login page.
       onLogin(data);
-      onNavigate(form.role === 'admin' ? 'admin' : 'projects');
     } catch (err) {
       setError(err.message || 'Невідома помилка. Спробуйте ще раз.');
     } finally {

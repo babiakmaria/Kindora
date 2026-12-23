@@ -45,6 +45,40 @@ const TYPE = {
       <><strong>{n.userName}</strong> приєднався до проєкту <em>{n.projectTitle}</em></>
     ),
   },
+  application_submitted: {
+    icon: '?',
+    bg: '#FFF8E1',
+    color: '#B45309',
+    target: 'profile',
+    buildMsg: (n) => (
+      <><strong>{n.userName}</strong> подав заявку на участь у проєкті <em>{n.projectTitle}</em></>
+    ),
+  },
+  application_approved: {
+    icon: '✓',
+    bg: '#EAF7F0',
+    color: '#2E7D52',
+    buildMsg: (n) => (
+      <><strong>{n.userName}</strong> погодив вашу заявку на участь у проєкті <em>{n.projectTitle}</em></>
+    ),
+  },
+  application_rejected: {
+    icon: '×',
+    bg: '#FFF0F5',
+    color: '#FF6B9D',
+    target: 'explore',
+    buildMsg: (n) => (
+      <><strong>{n.userName}</strong> відхилив вашу заявку на участь у проєкті <em>{n.projectTitle}</em></>
+    ),
+  },
+  project_updated: {
+    icon: '✎',
+    bg: '#EEF2FF',
+    color: '#4F46E5',
+    buildMsg: (n) => (
+      <><strong>{n.userName}</strong> оновив дані проєкту <em>{n.projectTitle}</em></>
+    ),
+  },
   task_added: {
     icon: '✦',
     bg: '#EEF2FF',
@@ -94,7 +128,7 @@ const GROUPS = [
 ];
 
 // ── Single notification item ──────────────────────────────────
-const NotifItem = ({ notif, onMarkRead, onViewProject }) => {
+const NotifItem = ({ notif, onMarkRead, onView }) => {
   const t = TYPE[notif.type] || TYPE.join;
 
   return (
@@ -128,7 +162,7 @@ const NotifItem = ({ notif, onMarkRead, onViewProject }) => {
         {!notif.read && <span className={styles.unreadDot} />}
         <button
           className={`btn btn-ghost btn-sm ${styles.viewBtn}`}
-          onClick={(e) => { e.stopPropagation(); onViewProject(notif.projectTitle); }}
+          onClick={(e) => { e.stopPropagation(); onView(t.target || 'projects'); }}
         >
           Переглянути
         </button>
@@ -230,7 +264,7 @@ const NotificationsPage = ({ onNavigate, currentUser, onLogout }) => {
                         key={n.id}
                         notif={n}
                         onMarkRead={handleMarkRead}
-                        onViewProject={() => onNavigate('projects')}
+                        onView={onNavigate}
                       />
                     ))}
                   </div>

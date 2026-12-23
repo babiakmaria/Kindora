@@ -3,9 +3,9 @@
 --   psql $DATABASE_URL -f database/migrations/add_location_to_projects.sql
 
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS location VARCHAR(255);
-ALTER TABLE projects ALTER COLUMN icon TYPE VARCHAR(50);
-
 DROP VIEW IF EXISTS project_summary CASCADE;
+
+ALTER TABLE projects ALTER COLUMN icon TYPE VARCHAR(50);
 
 CREATE VIEW project_summary AS
 SELECT

@@ -3,6 +3,9 @@ import Sidebar from '../components/layout/Sidebar';
 import styles  from './ProjectDetailPage.module.css';
 import { fetchTasks, createTask, updateTask, deleteTask, fetchProjectMembers, searchUsers, addProjectMember, removeProjectMember, fetchCalendar } from '../api/tasks';
 import { ProjectIcon } from '../utils/projectIcon';
+import JoinButton from '../components/projects/JoinButton';
+import { fetchTags, addProjectTag, removeProjectTag } from '../api/tags';
+import EditProjectModal from '../components/projects/EditProjectModal';
 
 // Mock contributors (active on this project — also used by calendar lookups)
 const CONTRIBUTORS = [
@@ -33,8 +36,8 @@ const MONTH_UA   = ['Січень','Лютий','Березень','Квітен
 const DAY_UA     = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
 const PRIORITY   = { high: { color: '#FF6B9D', bg: '#FFF0F5', label: 'Важливо' }, medium: { color: '#F59E0B', bg: '#FFF8E1', label: 'Середній' }, low: { color: '#4CAF7D', bg: '#EAF7F0', label: 'Низький' } };
 
-// Predefined project tags grouped by category
-const PREDEFINED_TAGS = [
+// How the picker groups tags from the dictionary; anything not listed goes to "Загальні"
+const TAG_GROUPS = [
   {
     group: 'Сфера діяльності',
     tags: [
@@ -61,6 +64,18 @@ const PREDEFINED_TAGS = [
   },
 ];
 
+const groupTags = (dictionary) => {
+  const grouped = TAG_GROUPS.map(({ group, tags }) => ({
+    group,
+    tags: tags.map((name) => dictionary.find((t) => t.name === name)).filter(Boolean),
+  }));
+  const known = new Set(TAG_GROUPS.flatMap((g) => g.tags));
+  return [
+    { group: 'Загальні', tags: dictionary.filter((t) => !known.has(t.name)) },
+    ...grouped,
+  ].filter((g) => g.tags.length > 0);
+};
+
 const padDate      = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const daysInMonth  = (y, m)    => new Date(y, m + 1, 0).getDate();
 const firstWeekday = (y, m)    => { const d = new Date(y, m, 1).getDay(); return d === 0 ? 6 : d - 1; };
@@ -78,12 +93,24 @@ const formatMinutes = (totalMin) => {
 const mapTask = (t) => ({
   id:          t.id,
   title:       t.title,
+  description: t.description || '',
+  dueDate:     t.due_date    || null,
   assigneeId:  t.assignee_id || null,
   done:        t.is_done,
   priority:    t.priority || 'medium',
   loggedHours: t.logged_hours ? Number(t.logged_hours) : null,
   price:       t.price       ? Number(t.price)        : null,
 });
+
+// The year is shown only when it differs from the current one
+const formatDueDate = (date) => {
+  const d = new Date(date);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+};
+
+// The task may still be finished on the due date itself
+const isOverdue = (date) => new Date(date).setHours(23, 59, 59, 999) < Date.now();
 
 // e.g. 0.5 → "30хв",  1.5 → "1г 30хв",  2 → "2г"
 const formatTrackedTime = (hours) => {
@@ -384,6 +411,7 @@ const TodoItem = ({ todo, onToggle, onDelete, members = [], disabled = false }) 
             </span>
           )}
         </div>
+        {todo.description && <p className={styles.todoDesc}>{todo.description}</p>}
         <div className={styles.todoMeta}>
           {assignee && (
             <div className={styles.todoAssignee}>
@@ -396,6 +424,14 @@ const TodoItem = ({ todo, onToggle, onDelete, members = [], disabled = false }) 
           <span className={styles.priorityTag} style={{ color: p.color, background: p.bg }}>
             {p.label}
           </span>
+          {todo.dueDate && (
+            <span
+              className={`${styles.todoDueTag} ${!todo.done && isOverdue(todo.dueDate) ? styles.todoDueTagLate : ''}`}
+              title={!todo.done && isOverdue(todo.dueDate) ? 'Термін минув' : 'Термін виконання'}
+            >
+              до {formatDueDate(todo.dueDate)}
+            </span>
+          )}
           {todo.price > 0 && (
             <span className={styles.todoPriceTag}>
               ₴ {todo.price.toLocaleString('uk-UA')}
@@ -419,7 +455,7 @@ const TodoItem = ({ todo, onToggle, onDelete, members = [], disabled = false }) 
 };
 
 // Main page
-const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogout, onUpdateProject, onSyncProject, onDeleteProject }) => {
+const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogout, onUpdateProject, onSyncProject, onDeleteProject, projects = [], onApply }) => {
   const proj = project ?? {
     icon: '🌳', iconBg: '#EAF7F0',
     title: 'Відновлення міського парку',
@@ -444,6 +480,9 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
   const [taskError,     setTaskError]     = useState('');
   const [isCompleted,   setIsCompleted]   = useState(proj.status === 'completed');
 
+  // Edit project modal (title, description, icon)
+  const [showEditModal, setShowEditModal] = useState(false);
+
   // Delete confirmation dialog
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -457,6 +496,8 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
   // Inline add-todo form state
   const [addingTodo,      setAddingTodo]      = useState(false);
   const [draftTitle,      setDraftTitle]      = useState('');
+  const [draftDesc,       setDraftDesc]       = useState('');
+  const [draftDueDate,    setDraftDueDate]    = useState('');
   const [draftAssigneeId, setDraftAssigneeId] = useState('');
   const [draftPriority,   setDraftPriority]   = useState('medium');
   const [draftPrice,      setDraftPrice]      = useState('');
@@ -491,17 +532,43 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
       .finally(() => setCalendarLoading(false));
   }, [projectId, year, month]);
 
-  // Tags state — seeded from the project object so they survive navigation.
-  // API returns tag objects {id, name, color}; normalize to plain name strings.
+  // Tags are { id, name, color } rows from the DB. The shared project list holds
+  // the latest set, while `project` is a snapshot from when the page was opened.
   const [tags,         setTags]         = useState(() =>
-    (proj.tags ?? []).map((t) => (typeof t === 'string' ? t : t.name))
+    (projects.find((p) => p.id === projectId) ?? proj).tags ?? []
   );
   const [tagPopupOpen, setTagPopupOpen] = useState(false);
   const tagPopupRef = useRef(null);
   const tagAddBtnRef = useRef(null);
 
-  const removeTag = (tag) => setTags((prev) => prev.filter((t) => t !== tag));
-  const toggleTag = (tag) => setTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]);
+  const [tagDictionary, setTagDictionary] = useState([]);
+  const [tagError,      setTagError]      = useState('');
+
+  const hasTag = (tag) => tags.some((t) => t.id === tag.id);
+
+  // Every change is saved at once; the optimistic update is reverted on error
+  const toggleTag = async (tag) => {
+    const remove  = hasTag(tag);
+    const without = (list) => list.filter((t) => t.id !== tag.id);
+    setTagError('');
+    setTags((prev) => (remove ? without(prev) : [...prev, tag]));
+    if (!projectId) return;
+    try {
+      if (remove) await removeProjectTag(projectId, tag.id);
+      else        await addProjectTag(projectId, tag.id);
+    } catch (err) {
+      setTags((prev) => (remove ? [...prev, tag] : without(prev)));
+      setTagError(err.message || 'Не вдалося зберегти тег');
+    }
+  };
+
+  // Load the dictionary when the picker opens
+  useEffect(() => {
+    if (!tagPopupOpen) return;
+    fetchTags()
+      .then(setTagDictionary)
+      .catch(() => setTagError('Не вдалося завантажити теги'));
+  }, [tagPopupOpen]);
 
   // Close tag popup on outside click
   useEffect(() => {
@@ -694,6 +761,8 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
 
   const openAddForm = () => {
     setDraftTitle('');
+    setDraftDesc('');
+    setDraftDueDate('');
     setDraftAssigneeId(members[0]?.id || '');
     setDraftPriority('medium');
     setDraftPrice('');
@@ -711,7 +780,7 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
       // Mock mode (no real project loaded yet)
       setTodos((prev) => [
         ...prev,
-        { id: String(Date.now()), title: draftTitle.trim(), assigneeId: draftAssigneeId || null, done: false, priority: draftPriority, price: draftPrice ? Number(draftPrice) : null },
+        { id: String(Date.now()), title: draftTitle.trim(), description: draftDesc.trim(), dueDate: draftDueDate || null, assigneeId: draftAssigneeId || null, done: false, priority: draftPriority, price: draftPrice ? Number(draftPrice) : null },
       ]);
       setAddingTodo(false);
       return;
@@ -720,6 +789,8 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
     try {
       const created = await createTask(projectId, {
         title:       draftTitle.trim(),
+        description: draftDesc.trim() || null,
+        due_date:    draftDueDate || null,
         assignee_id: draftAssigneeId || null,
         priority:    draftPriority,
         price:       draftPrice ? Number(draftPrice) : null,
@@ -731,6 +802,10 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
       setTaskError(err.message || 'Не вдалося створити задачу');
     }
   };
+
+  // Only approved members may work on tasks; the server enforces the same rule
+  const canWork     = !projectId || members.some((m) => m.id === currentUser?.id);
+  const listProject = projects.find((p) => p.id === projectId) ?? proj;
 
   const doneCount    = todos.filter((t) => t.done).length;
   const totalTodos   = todos.length;
@@ -798,6 +873,18 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                 <div>
                   <div className={styles.projectTitleRow}>
                     <div className={styles.projectTitle}>{proj.title}</div>
+                    {projectId && (isOwner || isAdmin) && (
+                      <button
+                        className={styles.editBtn}
+                        onClick={() => setShowEditModal(true)}
+                        title="Редагувати проєкт"
+                      >
+                        <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                          <path d="M9 1.5a1.414 1.414 0 012 2L4 11H1.5V8.5L9 1.5z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                        Редагувати
+                      </button>
+                    )}
                     {isAdmin && isOwner && (
                       <button
                         className={styles.deleteBtn}
@@ -816,10 +903,10 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                   {/* tags row */}
                   <div className={styles.tagsRow}>
                     {tags.map((tag) => (
-                      <span key={tag} className={styles.tag}>
-                        {tag}
+                      <span key={tag.id} className={styles.tag}>
+                        {tag.name}
                         {isOwner && (
-                          <button className={styles.tagRemove} onClick={() => removeTag(tag)} title="Видалити тег">×</button>
+                          <button className={styles.tagRemove} onClick={() => toggleTag(tag)} title="Видалити тег">×</button>
                         )}
                       </span>
                     ))}
@@ -835,15 +922,18 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
 
                         {tagPopupOpen && (
                           <div ref={tagPopupRef} className={styles.tagPopup}>
-                            {PREDEFINED_TAGS.map(({ group, tags: groupTags }) => (
+                            {tagError && (
+                              <p style={{ fontSize: 11, color: '#EF4444', padding: '0 12px 8px', margin: 0 }}>{tagError}</p>
+                            )}
+                            {groupTags(tagDictionary).map(({ group, tags: options }) => (
                               <div key={group} className={styles.tagGroup}>
                                 <div className={styles.tagGroupLabel}>{group}</div>
                                 <div className={styles.tagGroupList}>
-                                  {groupTags.map((t) => {
-                                    const active = tags.includes(t);
+                                  {options.map((t) => {
+                                    const active = hasTag(t);
                                     return (
                                       <button
-                                        key={t}
+                                        key={t.id}
                                         className={`${styles.tagOption} ${active ? styles.tagOptionActive : ''}`}
                                         onClick={() => toggleTag(t)}
                                       >
@@ -852,7 +942,7 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                                             <path d="M1 3.5L3 5.5L8 1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
                                           </svg>
                                         )}
-                                        {t}
+                                        {t.name}
                                       </button>
                                     );
                                   })}
@@ -1060,7 +1150,7 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                     </svg>
                     Завершено
                   </div>
-                ) : totalTodos > 0 && doneCount === totalTodos ? (
+                ) : (isOwner || isAdmin) && totalTodos > 0 && doneCount === totalTodos ? (
                   <button className={styles.completeProjectBtn} onClick={handleCompleteProject}>
                     <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
                       <path d="M1.5 5.5L4 8L9.5 2.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
@@ -1091,15 +1181,23 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                   <TodoItem
                     key={todo.id}
                     todo={todo}
-                    onToggle={isCompleted ? undefined : toggleTodo}
-                    onDelete={projectId && !isCompleted ? handleDeleteTodo : null}
+                    onToggle={isCompleted || !canWork ? undefined : toggleTodo}
+                    onDelete={projectId && !isCompleted && canWork ? handleDeleteTodo : null}
                     members={members}
-                    disabled={isCompleted}
+                    disabled={isCompleted || !canWork}
                   />
                 ))}
               </div>
 
-              {addingTodo ? (
+              {!canWork ? (
+                !tasksLoading && !isCompleted && (
+                  <JoinButton
+                    project={listProject}
+                    onApply={onApply}
+                    style={{ margin: '12px 14px', justifyContent: 'center' }}
+                  />
+                )
+              ) : addingTodo ? (
                 <div className={styles.addForm}>
                   {/* Task name */}
                   <input
@@ -1110,6 +1208,22 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                     onKeyDown={(e) => { if (e.key === 'Enter') handleAddTodo(); if (e.key === 'Escape') cancelAdd(); }}
                     autoFocus
                   />
+
+                  {/* Description */}
+                  <div className={styles.addFormRow}>
+                    <label className={styles.addFormLabel} htmlFor="task-desc">
+                      Опис <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(необов'язково)</span>
+                    </label>
+                    <textarea
+                      id="task-desc"
+                      className={`${styles.addFormInput} ${styles.addFormTextarea}`}
+                      placeholder="Що потрібно зробити..."
+                      rows={2}
+                      value={draftDesc}
+                      onChange={(e) => setDraftDesc(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Escape') cancelAdd(); }}
+                    />
+                  </div>
 
                   {/* Assignee */}
                   <div className={styles.addFormRow}>
@@ -1160,6 +1274,23 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Due date */}
+                  <div className={styles.addFormRow}>
+                    <label className={styles.addFormLabel} htmlFor="task-due">
+                      Термін <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(необов'язково)</span>
+                    </label>
+                    <input
+                      id="task-due"
+                      type="date"
+                      max="9999-12-31"
+                      className={styles.addFormInput}
+                      style={{ marginBottom: 0 }}
+                      value={draftDueDate}
+                      onChange={(e) => setDraftDueDate(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') handleAddTodo(); if (e.key === 'Escape') cancelAdd(); }}
+                    />
                   </div>
 
                   {/* Price */}
@@ -1219,6 +1350,14 @@ const ProjectDetailPage = ({ onNavigate, project, fromPage, currentUser, onLogou
           </div>
         </div>
       </div>
+
+      {/* ── Edit project modal ──────────────────────────────── */}
+      <EditProjectModal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        onSubmit={(data) => onUpdateProject(projectId, data)}
+        project={proj}
+      />
 
       {/* ── Delete confirmation dialog ──────────────────────── */}
       {showDeleteConfirm && (

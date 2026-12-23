@@ -17,15 +17,15 @@ INSERT INTO users (id, first_name, last_name, email, password_hash, phone, city,
 (
     '11111111-0000-0000-0000-000000000001',
     'Марія', 'Коваль', 'maria@kindora.ua',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/IewBmkqXBFZ.3Xnm2',
+    '$2b$12$//Gf6hXfrKID9/ZILpPx3utLWMPdQz3W1/uG278yOkOW3bG5640EG',
     '+380501234567', 'Київ', 'Україна',
     'Організатор волонтерських ініціатив. Займаюсь екологічними проєктами понад 3 роки.',
-    '#4F46E5', 'organizer', 'Організатор спільноти', TRUE
+    '#4F46E5', 'volunteer', 'Організатор спільноти', TRUE
 ),
 (
     '22222222-0000-0000-0000-000000000002',
     'Олег', 'Мельник', 'oleg@kindora.ua',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/IewBmkqXBFZ.3Xnm2',
+    '$2b$12$//Gf6hXfrKID9/ZILpPx3utLWMPdQz3W1/uG278yOkOW3bG5640EG',
     '+380671234567', 'Львів', 'Україна',
     'Дизайнер та активіст. Допомагаю проєктам із візуальною комунікацією.',
     '#10B981', 'volunteer', 'Дизайнер та активіст', TRUE
@@ -33,7 +33,7 @@ INSERT INTO users (id, first_name, last_name, email, password_hash, phone, city,
 (
     '33333333-0000-0000-0000-000000000003',
     'Аліна', 'Бондар', 'alina@kindora.ua',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/IewBmkqXBFZ.3Xnm2',
+    '$2b$12$//Gf6hXfrKID9/ZILpPx3utLWMPdQz3W1/uG278yOkOW3bG5640EG',
     '+380931234567', 'Харків', 'Україна',
     'IT-спеціаліст, захоплена освітніми проєктами для дітей.',
     '#F59E0B', 'volunteer', 'IT-волонтер', TRUE
@@ -41,7 +41,7 @@ INSERT INTO users (id, first_name, last_name, email, password_hash, phone, city,
 (
     '44444444-0000-0000-0000-000000000004',
     'Дмитро', 'Шевченко', 'dmytro@kindora.ua',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/IewBmkqXBFZ.3Xnm2',
+    '$2b$12$//Gf6hXfrKID9/ZILpPx3utLWMPdQz3W1/uG278yOkOW3bG5640EG',
     NULL, 'Одеса', 'Україна',
     'Еколог. Організовую прибирання пляжів та висадку дерев.',
     '#EF4444', 'volunteer', 'Еколог-активіст', TRUE
@@ -49,7 +49,7 @@ INSERT INTO users (id, first_name, last_name, email, password_hash, phone, city,
 (
     '55555555-0000-0000-0000-000000000005',
     'Адмін', 'Системний', 'admin@kindora.ua',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/IewBmkqXBFZ.3Xnm2',
+    '$2b$12$//Gf6hXfrKID9/ZILpPx3utLWMPdQz3W1/uG278yOkOW3bG5640EG',
     NULL, 'Київ', 'Україна', NULL,
     '#6B7280', 'admin', 'Адміністратор платформи', TRUE
 );
@@ -302,7 +302,7 @@ INSERT INTO notifications (recipient_id, actor_id, project_id, type, is_read, pa
     '33333333-0000-0000-0000-000000000003',
     'aaaa0001-0000-0000-0000-000000000001',
     'user_joined', FALSE,
-    '{"message": "Аліна Бондар подала заявку на участь у проєкті"}'
+    '{"message": "Аліна Бондар подала заявку на участь у проєкті", "action": "application_submitted"}'
 ),
 (
     '33333333-0000-0000-0000-000000000003',

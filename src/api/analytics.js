@@ -29,6 +29,13 @@ export const fetchSpending = async (months = 6) => {
   return handleResponse(res);
 };
 
+// GET /api/analytics/hours?months=N
+// Returns [{ month: 'YYYY-MM', hours: number, volunteers: number }, ...] ordered oldest → newest
+export const fetchVolunteerHours = async (months = 6) => {
+  const res = await fetch(`${BASE}/analytics/hours?months=${months}`, { headers: headers() });
+  return handleResponse(res);
+};
+
 // GET /api/analytics/categories
 // Returns [{ label: string, value: number }, ...] sorted by count descending
 export const fetchProjectsByCategory = async () => {
